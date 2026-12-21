@@ -1,14 +1,15 @@
-import { VanillaInspector, isNode, type Surface } from '@visuallyjs/browser-ui'
+import { VanillaInspector, isNode, type BrowserUI } from '@visuallyjs/browser-ui'
 import { catalog, type Field } from './catalog'
 
 function fieldTemplate(field: Field): string {
+    const dataKey = field.dataKey ?? field.id
     const control = field.options
-        ? `<select vjs-att="${field.id}">${field.options.map(v => `<option value="${v}">${v === 'x_y' ? 'X and Y' : v}</option>`).join('')}</select>`
-        : `<input vjs-att="${field.id}" type="${field.type === 'boolean' ? 'checkbox' : field.type === 'string' ? 'text' : field.type}" ${field.type === 'number' ? 'step="any"' : ''}/>`
+        ? `<select vjs-att="${dataKey}">${field.options.map(v => `<option value="${v}">${v === 'x_y' ? 'X and Y' : v}</option>`).join('')}</select>`
+        : `<input vjs-att="${dataKey}" type="${field.type === 'boolean' ? 'checkbox' : field.type === 'string' ? 'text' : field.type}" ${field.type === 'number' ? 'step="any"' : ''}/>`
     return `<label>${field.label}${control}</label>`
 }
 
-export function createInspector(surface: Surface, container: HTMLElement) {
+export function createInspector(surface: BrowserUI, container: HTMLElement) {
     const inspector = new VanillaInspector({
         ui: surface,
         container,

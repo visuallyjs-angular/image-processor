@@ -38,14 +38,14 @@ export class Pipeline {
             const values: Record<string, any> = {}
             const settings = { ...node.data }
             const inputs = incoming.get(node.id) ?? []
-            const signature: unknown[] = [node.type, settings.image, ...op.fields.map(f => settings[f.id] ?? f.defaultValue)]
+            const signature: unknown[] = [node.type, settings.image, ...op.fields.map(f => settings[f.dataKey ?? f.id] ?? f.defaultValue)]
             let result: NodeResult
             try {
-                for (const field of op.fields) settings[field.id] ??= field.defaultValue
+                for (const field of op.fields) settings[field.dataKey ?? field.id] ??= field.defaultValue
                 for (const input of op.inputs) {
                     const link = inputs.find(l => l.targetPort === `in:${input.id}`)
                     // A connected but unavailable value must not fall back to a local setting.
-                    const value = link ? results.get(link.source)?.outputs[link.sourcePort.slice(4)] : settings[input.id] ?? input.defaultValue
+                    const value = link ? results.get(link.source)?.outputs[link.sourcePort.slice(4)] : settings[input.dataKey ?? input.id] ?? input.defaultValue
                     values[input.id] = value == null || input.type !== 'number' ? value : finiteNumber(value)
                     signature.push(values[input.id])
                 }

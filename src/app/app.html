@@ -2,12 +2,24 @@
       <aside class="palette-panel">
         <h1>Image Processor</h1>
         <p>Drag a node onto the canvas.</p>
-        <div id="palette" aria-label="Node palette"></div>
+        <div id="palette" aria-label="Node palette" vjs-palette [selectAfterAdd]="true" [dataGenerator]="generate">
+          @for (section of sections; track section.group) {
+            <section class="palette-section {{section.group}}">
+              <h2>{{section.group}}</h2>
+              @for (op of section.items; track op.id) {
+                <div class="palette-item" [attr.data-vjs-type]="op.id">{{op.name}}</div>
+              }
+            </section>
+          }
+        </div>
       </aside>
       <section class="workspace" aria-label="Image processing graph">
-        <div id="canvas"><vjs-surface [renderOptions]="processor.renderOptions" [modelOptions]="processor.modelOptions" [viewOptions]="view"/></div>
-        <div id="controls" class="vjs-controls"></div>
-        <div id="miniview" class="vjs-miniview"></div>
+        <div id="canvas">
+          <vjs-surface [options]="processor.options" [modelOptions]="processor.modelOptions">
+            <vjs-controls id="controls" class="vjs-controls"/>
+            <vjs-miniview id="miniview" class="vjs-miniview" [typeFunction]="category"/>
+          </vjs-surface>
+        </div>
         <div class="canvas-help">Drop images here · Connect matching ports · Select a node to edit</div>
         <div id="status" role="status" aria-live="polite">Loading example…</div>
       </section>

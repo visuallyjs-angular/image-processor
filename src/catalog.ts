@@ -6,6 +6,7 @@ export interface Socket {
     label: string
     type: DataType
     defaultValue?: string | number | boolean
+    dataKey?: string
 }
 export interface Field extends Socket {
     options?: string[]
@@ -22,6 +23,8 @@ const socket = (id: string, label: string, type: DataType, defaultValue?: Socket
 const inputImage = socket('image', 'Image', 'image')
 const outputImage = [inputImage]
 const number = (id: string, label: string, value?: number) => socket(id, label, 'number', value)
+const offsetX = { ...number('x', 'X', 0), dataKey: 'offsetX' }
+const offsetY = { ...number('y', 'Y', 0), dataKey: 'offsetY' }
 export const compositeOperations = ['color', 'color-burn', 'color-dodge', 'darken', 'destination-atop', 'destination-in', 'destination-out', 'destination-over', 'difference', 'exclusion', 'hard-light', 'hue', 'lighten', 'lighter', 'luminosity', 'multiply', 'overlay', 'saturation', 'screen', 'soft-light', 'source-atop', 'source-in', 'source-out', 'source-over', 'xor']
 
 const operations: Operation[] = []
@@ -61,9 +64,9 @@ add('transform.blend', 'Blend', [socket('image1', 'Image', 'image'), socket('ima
 add('transform.clip', 'Clip', [inputImage, socket('mask', 'Mask', 'image')], outputImage, async v => ({ image: await image.clipImage(v.image, v.mask) }))
 add('transform.resize', 'Resize', [inputImage, number('width', 'Width', 150), number('height', 'Height', 150)], outputImage,
     async v => ({ image: await image.resizeImage(v.image, dimension(v.width), dimension(v.height)) }))
-add('transform.crop', 'Crop', [inputImage, number('width', 'Width', 150), number('height', 'Height', 150), number('x', 'X', 0), number('y', 'Y', 0)], outputImage,
+add('transform.crop', 'Crop', [inputImage, number('width', 'Width', 150), number('height', 'Height', 150), offsetX, offsetY], outputImage,
     async v => ({ image: await image.cropImage(v.image, v.x, v.y, dimension(v.width), dimension(v.height)) }))
-add('transform.overlay', 'Overlay', [inputImage, socket('overlay', 'Overlay', 'image'), number('x', 'X', 0), number('y', 'Y', 0)], outputImage,
+add('transform.overlay', 'Overlay', [inputImage, socket('overlay', 'Overlay', 'image'), offsetX, offsetY], outputImage,
     async v => ({ image: await image.overlayImage(v.image, v.overlay, v.x, v.y) }))
 add('transform.threshold', 'Threshold', [inputImage, number('threshold', 'Threshold', 127), number('value', 'Value', 255)], outputImage,
     async v => ({ image: await image.imageThreshold(v.image, v.threshold, v.value) }))
@@ -97,5 +100,5 @@ export const catalog = Object.fromEntries(operations.map(o => [o.id, o])) as Rec
 
 export function nodeData(type: string): Record<string, any> {
     const op = catalog[type]
-    return { type, label: op.name, ...Object.fromEntries(op.fields.map(f => [f.id, f.defaultValue])) }
+    return { type, label: op.name, ...Object.fromEntries(op.fields.map(f => [f.dataKey ?? f.id, f.defaultValue])) }
 }

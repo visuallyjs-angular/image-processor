@@ -16,3 +16,5 @@ Drag operations from the palette, connect matching ports, and select nodes to ed
 Run `npm run test:serve` and open [the browser regression suite](http://127.0.0.1:5184/tests/) to exercise the processing engine and the production Angular app together.
 
 The saved pixel baseline is browser-dependent. In the available Chromium build, both vanilla and these ports report the same 49 pixel comparisons as failures; all 57 functional checks pass.
+
+See the [implementation guide](ABOUT.md) for the data model and extension points.

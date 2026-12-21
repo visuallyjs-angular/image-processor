@@ -1,10 +1,11 @@
 import {
-    Palette, MiniviewPlugin, ControlsPlugin,
     EVENT_CANVAS_CLICK, EVENT_NODE_UPDATED, EVENT_NODE_ADDED, EVENT_NODE_REMOVED,
     EVENT_EDGE_ADDED, EVENT_EDGE_REMOVED, EVENT_DATA_LOAD_END,
-    CONNECTOR_TYPE_QUADRATIC_BEZIER, type BrowserUIModel, type Node, type Surface, type Vertex
+    CONNECTOR_TYPE_QUADRATIC_BEZIER, type BrowserUIModel, type Surface,
+    type Node, type Vertex
 } from '@visuallyjs/browser-ui'
-import { catalog, groups, nodeData } from './catalog'
+import type { AngularSurfaceOptions } from '@visuallyjs/browser-ui-angular'
+import { catalog, nodeData } from './catalog'
 import { Pipeline, type NodeResult } from './pipeline'
 import { graphLinks, canConnect, extractPorts } from './connections'
 import { createView, modelEvents } from './view'
@@ -12,17 +13,21 @@ import { createInspector } from './inspector'
 import { readImageFromFile, imageURLToImage, setCanvasImageFromImage, imageToBlob, imageWidth, imageHeight, isProcessingImage, type ProcessingImage } from './processing'
 
 
-export function createProcessor() {
+export function createProcessor(url:string) {
     let model: BrowserUIModel
     let uploadImage: (id: string) => void = () => {}
-    const viewOptions = createView(() => model)
-    const renderOptions = {
+    const {edges: types, ...view} = createView(() => model)
+    const options: AngularSurfaceOptions = {
         zoomToFit: true,
-        activeFiltering: true,
-        magnetizer: { afterDrag: true },
         consumeRightClick: false,
-        dragOptions: { cssFilter: 'button,a,input,select' },
-        edges: { connector: CONNECTOR_TYPE_QUADRATIC_BEZIER },
+        vertices: {...view, magnetizer: {afterDrag: true}, dragOptions: {cssFilter: 'button,a,input,select'}},
+        edges: {
+            types,
+            activeFiltering: true,
+            detachable: false,
+            editable: false,
+            connector: CONNECTOR_TYPE_QUADRATIC_BEZIER
+        },
         events: { [EVENT_CANVAS_CLICK]: () => model.clearSelection() },
         modelEvents: modelEvents(id => uploadImage(id))
     }
@@ -33,37 +38,13 @@ export function createProcessor() {
     function attach(surface: Surface, root: HTMLElement, baseURL = './') {
         model = surface.model
         const canvas = root.querySelector<HTMLElement>('#canvas')!
-        const palette = root.querySelector<HTMLElement>('#palette')!
         const status = root.querySelector<HTMLElement>('#status')!
         const abort = new AbortController()
         let disposed = false
         const bindings: Array<[string, any]> = []
         function bind(event: string, handler: any) { model.bind(event, handler); bindings.push([event, handler]) }
         const inspector = createInspector(surface, root.querySelector<HTMLElement>('#inspector')!)
-        const miniview = surface.addPlugin({ type: MiniviewPlugin.type, options: { container: root.querySelector('#miniview')!, typeFunction: (n: Node) => n.type.split('.')[0] } })
-        const controls = surface.addPlugin({ type: ControlsPlugin.type, options: { container: root.querySelector('#controls')! } })
         uploadImage = upload
-        for (const group of groups) {
-            const section = document.createElement('section')
-            section.className = `palette-section ${group}`
-            const heading = document.createElement('h2')
-            heading.textContent = group
-            section.append(heading)
-            for (const op of Object.values(catalog).filter(op => op.id.startsWith(`${group}.`))) {
-                const item = document.createElement('div')
-                item.dataset.vjsType = op.id
-                item.className = 'palette-item'
-                item.textContent = op.name
-                section.append(item)
-            }
-            palette.append(section)
-        }
-        const paletteWidget = new Palette(surface, {
-            source: palette,
-            selectAfterAdd: true,
-            dataGenerator: el => nodeData(el.getAttribute('data-vjs-type')!)
-        })
-
         const processor = new Pipeline()
         const downloads = new Map<string, { image: ProcessingImage; url: string }>()
         let revision = 0, running = false
@@ -205,11 +186,20 @@ export function createProcessor() {
         }, { signal: abort.signal })
 
         async function start() {
-            const response = await fetch(`${baseURL}dataset.json`, { signal: abort.signal })
+            const response = await fetch(url, { signal: abort.signal })
             if (!response.ok) throw new Error('Could not load the example pipeline.')
             const data = await response.json()
             data.nodes = await Promise.all(data.nodes.map(async (n: Record<string, any>) => {
                 const prepared = { ...nodeData(n.type), ...n }
+                // A legacy node with left/top may use x/y for image offsets.
+                if (n.left != null && n.top != null) {
+                    for (const { id, dataKey } of catalog[n.type].fields) {
+                        if (dataKey && n[id] != null) {
+                            prepared[dataKey] = n[dataKey] ?? n[id]
+                            delete prepared[id]
+                        }
+                    }
+                }
                 if (n.url) prepared.image = await imageURLToImage(`${baseURL}${n.url.replace(/^\//, '')}`)
                 delete prepared.url
                 return prepared
@@ -224,12 +214,8 @@ export function createProcessor() {
             for (const [event, handler] of bindings) model.unbind(event, handler)
             for (const entry of downloads.values()) URL.revokeObjectURL(entry.url)
             downloads.clear()
-            paletteWidget.setEnabled(false)
             inspector.reset(true)
-            miniview.destroy()
-            controls.destroy()
-            palette.replaceChildren()
         }
     }
-    return { renderOptions, modelOptions, viewOptions, attach }
+    return { options, modelOptions, attach }
 }

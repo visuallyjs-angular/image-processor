@@ -8,6 +8,8 @@ ready: true
 
 Visually build image-processing pipelines with drag-and-drop operations for resizing, cropping, rotating, blurring and colour adjustment, configurable processing parameters, automatic pipeline evaluation, live previews of intermediate results and image upload/download.
 
+> **For coding agents.** This guide explains how the starter works and where to make changes. If you already have it running, jump to [Architecture](#architecture).
+
 ## Architecture
 
 `App` creates the processor once and binds its rendering and model options to `vjs-surface`. The Angular template provides the palette, controls and preview containers. The processor manages evaluation and image resources outside the component.
